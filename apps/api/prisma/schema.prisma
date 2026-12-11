@@ -1,0 +1,109 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Source {
+  id            String   @id @default(uuid())
+  slug          String   @unique
+  name          String
+  signingSecret String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  events Event[]
+  destinations Destination[]
+
+  @@index([slug])
+}
+
+model Destination {
+  id            String   @id @default(uuid())
+  sourceId      String
+  name          String
+  url           String
+  signingSecret String
+  filterTypes   String[] @default([])
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  source    Source     @relation(fields: [sourceId], references: [id])
+  deliveries Delivery[]
+
+  @@index([sourceId])
+}
+
+model Event {
+  id          String   @id @default(uuid())
+  sourceId    String
+  externalId  String
+  type        String
+  payload     Json
+  headers     Json     @default("{}")
+  receivedAt  DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  source     Source      @relation(fields: [sourceId], references: [id])
+  deliveries Delivery[]
+
+  @@unique([sourceId, externalId])
+  @@index([sourceId])
+  @@index([type])
+  @@index([receivedAt])
+}
+
+enum DeliveryStatus {
+  pending
+  succeeded
+  failed
+  dead
+}
+
+model Delivery {
+  id            String         @id @default(uuid())
+  eventId       String
+  destinationId String
+  status        DeliveryStatus @default(pending)
+  attemptCount  Int            @default(0)
+  nextAttemptAt DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  event       Event             @relation(fields: [eventId], references: [id])
+  destination Destination       @relation(fields: [destinationId], references: [id])
+  attempts    DeliveryAttempt[]
+  outbox      OutboxMessage?
+
+  @@index([status, nextAttemptAt])
+  @@index([eventId])
+  @@index([destinationId])
+}
+
+model DeliveryAttempt {
+  id           String   @id @default(uuid())
+  deliveryId   String
+  statusCode   Int?
+  durationMs   Int?
+  responseBody String?
+  errorMessage String?
+  createdAt    DateTime @default(now())
+
+  delivery Delivery @relation(fields: [deliveryId], references: [id])
+
+  @@index([deliveryId])
+}
+
+model OutboxMessage {
+  id         String   @id @default(uuid())
+  deliveryId String   @unique
+  createdAt  DateTime @default(now())
+
+  delivery Delivery @relation(fields: [deliveryId], references: [id])
+
+  @@index([createdAt])
+}

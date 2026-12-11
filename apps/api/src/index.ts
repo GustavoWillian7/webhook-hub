@@ -1,5 +1,14 @@
 import 'dotenv/config';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { app } from './app.js';
+
+// Quando executado via tsx a partir de apps/api, dotenv carrega o .env local por padrão.
+// No ambiente de testes/workspaces, preferimos o .env da raiz do monorepo.
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+if (!process.env.DATABASE_URL) {
+  process.loadEnvFile?.(path.resolve(__dirname, '../../../../.env'));
+}
 import { dbPool } from './lib/db.js';
 import { redis } from './lib/redis.js';
 
