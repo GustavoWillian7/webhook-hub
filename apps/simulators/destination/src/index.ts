@@ -11,7 +11,7 @@ const PORT = Number(process.env.PORT || 4001);
 
 let requestCount = 0;
 
-app.post('/webhooks/:path', async (req, res) => {
+app.post('/webhooks/:path', async (_req, res) => {
   requestCount++;
 
   if (LATENCY_MS > 0) {
