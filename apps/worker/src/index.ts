@@ -3,6 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { Worker } from 'bullmq';
 import { redis } from './lib/redis.js';
+import { attemptDelivery } from './lib/delivery.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 if (!process.env.REDIS_URL) {
@@ -13,8 +14,7 @@ const worker = new Worker(
   'deliveries',
   async (job) => {
     const { deliveryId } = job.data as { deliveryId: string };
-    console.log(`Processing delivery ${deliveryId}`);
-    // Lógica de entrega virá na Fase 4.
+    await attemptDelivery(deliveryId);
   },
   { connection: redis },
 );
