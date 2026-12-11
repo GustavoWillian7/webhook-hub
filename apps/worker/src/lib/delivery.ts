@@ -1,4 +1,10 @@
-import { sign, classifyResponse, computeBackoff, MAX_ATTEMPTS } from '@webhook-hub/shared';
+import {
+  sign,
+  classifyResponse,
+  computeBackoff,
+  MAX_ATTEMPTS,
+  childLogger,
+} from '@webhook-hub/shared';
 import { prisma } from './prisma.js';
 
 const DELIVERY_TIMEOUT_MS = 10_000;
@@ -48,11 +54,27 @@ export async function attemptDelivery(deliveryId: string): Promise<void> {
     },
   });
 
-  if (!delivery) return;
-  if (delivery.status === 'succeeded' || delivery.status === 'failed' || delivery.status === 'dead') return;
+  if (!delivery) {
+    childLogger({ deliveryId }).warn('delivery not found');
+    return;
+  }
+
+  if (delivery.status === 'succeeded' || delivery.status === 'failed' || delivery.status === 'dead') {
+    childLogger({ deliveryId, status: delivery.status }).info('delivery already finalized');
+    return;
+  }
 
   const event = delivery.event;
   const destination = delivery.destination;
+
+  const log = childLogger({
+    deliveryId,
+    eventId: event.id,
+    destinationUrl: destination.url,
+    attempt: delivery.attemptCount + 1,
+  });
+
+  log.info('attempting delivery');
 
   const timestamp = Math.floor(Date.now() / 1000);
   const body = JSON.stringify(event.payload);
@@ -98,6 +120,15 @@ export async function attemptDelivery(deliveryId: string): Promise<void> {
 
   const classification = classifyResponse(result.statusCode, null);
 
+  log.info(
+    {
+      statusCode: result.statusCode,
+      durationMs: result.durationMs,
+      classification,
+    },
+    'delivery response received',
+  );
+
   await prisma.$transaction(async (tx) => {
     await tx.deliveryAttempt.create({
       data: {
@@ -116,18 +147,21 @@ export async function attemptDelivery(deliveryId: string): Promise<void> {
         where: { id: delivery.id },
         data: { status: 'succeeded', attemptCount: newAttemptCount, nextAttemptAt: null },
       });
+      log.info('delivery succeeded');
       return;
     }
 
     if (classification === 'fail' || newAttemptCount >= MAX_ATTEMPTS) {
+      const finalStatus = classification === 'fail' ? 'failed' : 'dead';
       await tx.delivery.update({
         where: { id: delivery.id },
         data: {
-          status: classification === 'fail' ? 'failed' : 'dead',
+          status: finalStatus,
           attemptCount: newAttemptCount,
           nextAttemptAt: null,
         },
       });
+      log.warn({ finalStatus }, 'delivery finalized');
       return;
     }
 
@@ -143,5 +177,7 @@ export async function attemptDelivery(deliveryId: string): Promise<void> {
     await tx.outboxMessage.create({
       data: { deliveryId: delivery.id },
     });
+
+    log.info({ backoffSeconds, nextAttemptAt }, 'delivery scheduled for retry');
   });
 }

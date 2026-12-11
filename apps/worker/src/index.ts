@@ -4,6 +4,7 @@ import { fileURLToPath } from 'url';
 import { Worker } from 'bullmq';
 import { redis } from './lib/redis.js';
 import { attemptDelivery } from './lib/delivery.js';
+import { logger } from '@webhook-hub/shared';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 if (!process.env.REDIS_URL) {
@@ -14,19 +15,35 @@ const worker = new Worker(
   'deliveries',
   async (job) => {
     const { deliveryId } = job.data as { deliveryId: string };
+    const jobLogger = logger.child({ deliveryId, jobId: job.id, attempt: job.attemptsMade + 1 });
+    jobLogger.info('processing delivery');
     await attemptDelivery(deliveryId);
+    jobLogger.info('delivery processed');
   },
   { connection: redis },
 );
 
-async function shutdown(): Promise<void> {
-  await worker.close();
-  await redis.quit();
-  console.log('Worker shutdown complete');
-  process.exit(0);
+function shutdown(signal: string): () => void {
+  return () => {
+    logger.info({ signal }, 'Received shutdown signal, closing worker');
+
+    // worker.close() espera o job atual terminar e não pega novos.
+    worker
+      .close()
+      .then(async () => {
+        logger.info('Worker closed, closing redis');
+        await redis.quit();
+        logger.info('Worker shutdown complete');
+        process.exitCode = 0;
+      })
+      .catch((error) => {
+        logger.error({ error: error.message }, 'Worker shutdown failed');
+        process.exitCode = 1;
+      });
+  };
 }
 
-process.on('SIGTERM', shutdown);
-process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown('SIGTERM'));
+process.on('SIGINT', shutdown('SIGINT'));
 
-console.log('Worker started');
+logger.info('Worker started');

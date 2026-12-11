@@ -1,6 +1,6 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { z } from 'zod';
-import { verify } from '@webhook-hub/shared';
+import { verify, childLogger } from '@webhook-hub/shared';
 import { prisma } from '../lib/prisma.js';
 
 export const ingestRouter = Router();
@@ -76,8 +76,10 @@ ingestRouter.post('/:sourceSlug', async (req: Request, res: Response, next: Next
       return;
     }
 
-    const source = await findSource(paramsResult.data.sourceSlug);
+    const sourceSlug = paramsResult.data.sourceSlug;
+    const source = await findSource(sourceSlug);
     if (!source) {
+      childLogger({ sourceSlug }).warn('source not found');
       res.status(404).json({ error: 'Source not found' });
       return;
     }
@@ -87,23 +89,29 @@ ingestRouter.post('/:sourceSlug', async (req: Request, res: Response, next: Next
 
     const signatureHeader = req.headers['x-signature'];
     if (typeof signatureHeader !== 'string' || !verify(source.signingSecret, signatureHeader, bodyString)) {
+      childLogger({ sourceSlug }).warn('invalid signature');
       res.status(401).json({ error: 'Invalid or missing signature' });
       return;
     }
 
     const metadata = extractMetadata(rawBody as IngestBody, req.headers);
     if (!metadata) {
+      childLogger({ sourceSlug }).warn('missing event metadata');
       res.status(400).json({ error: 'Missing externalId or type' });
       return;
     }
 
     const { externalId, type } = metadata;
+    const ingestLogger = childLogger({ sourceSlug, externalId, eventType: type });
+
+    ingestLogger.info('ingesting event');
 
     const existingEvent = await prisma.event.findUnique({
       where: { sourceId_externalId: { sourceId: source.id, externalId } },
     });
 
     if (existingEvent) {
+      ingestLogger.info('event already received');
       res.status(200).json({ id: existingEvent.id, status: 'already_received' });
       return;
     }
@@ -136,6 +144,10 @@ ingestRouter.post('/:sourceSlug', async (req: Request, res: Response, next: Next
             deliveryId: delivery.id,
           })),
         });
+
+        ingestLogger.info({ eventId: event.id, deliveries: deliveries.length }, 'event accepted with deliveries');
+      } else {
+        ingestLogger.info({ eventId: event.id }, 'event accepted with no matching destinations');
       }
 
       return event;
