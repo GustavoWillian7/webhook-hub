@@ -3,7 +3,7 @@
     "target": "ES2022",
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "lib": ["ES2022"],
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "strict": true,
     "noImplicitAny": true,
     "strictNullChecks": true,
@@ -24,7 +24,9 @@
     "apps/*/src",
     "apps/*/__tests__",
     "packages/*/src",
-    "packages/*/__tests__"
+    "packages/*/__tests__",
+    "apps/*/tsconfig.json",
+    "packages/*/tsconfig.json"
   ],
   "exclude": ["**/node_modules", "**/dist"]
 }
