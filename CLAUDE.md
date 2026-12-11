@@ -7,7 +7,7 @@ Responda sempre em português.
 
 <!-- Preencha em 3-5 linhas: o que é, para quem é, qual problema resolve. -->
 
-- **O que é:** ...
+- **O que é:** Hub de webhooks com reenvio, idempotência e observabilidade. Recebe eventos assinados de parceiros, garante que nenhum evento seja perdido ou processado duas vezes e entrega em URLs de destino com retentativas automáticas.
 - **Stack:** Node.js + TypeScript + Express | PostgreSQL + Prisma | React + Vite | Docker Compose
 - **Estrutura:**
   - `api/`: backend (porta 3001)
