@@ -3,6 +3,10 @@ import { logger } from '@webhook-hub/shared';
 import { healthRouter } from './routes/health.js';
 import { ingestRouter } from './routes/ingest.js';
 import { metricsRouter } from './routes/metrics.js';
+import { adminSourcesRouter } from './routes/admin-sources.js';
+import { adminDestinationsRouter } from './routes/admin-destinations.js';
+import { adminEventsRouter } from './routes/admin-events.js';
+import { adminDeliveriesRouter } from './routes/admin-deliveries.js';
 
 export const app = express();
 
@@ -26,3 +30,7 @@ app.use(express.json({ limit: '256kb' }));
 app.use('/health', healthRouter);
 app.use('/ingest', ingestRouter);
 app.use('/metrics', metricsRouter);
+app.use('/admin/sources', adminSourcesRouter);
+app.use('/admin/destinations', adminDestinationsRouter);
+app.use('/admin/events', adminEventsRouter);
+app.use('/admin/deliveries', adminDeliveriesRouter);
