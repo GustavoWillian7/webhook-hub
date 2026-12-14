@@ -38,6 +38,19 @@ export interface DeliveryAttempt {
   createdAt: string;
 }
 
+export interface DeadDelivery {
+  id: string;
+  eventId: string;
+  destinationId: string;
+  attemptCount: number;
+  updatedAt: string;
+  destination: {
+    id: string;
+    name: string;
+    url: string;
+  };
+}
+
 export interface EventDetail {
   id: string;
   sourceId: string;

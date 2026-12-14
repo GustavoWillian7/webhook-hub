@@ -4,6 +4,8 @@ node_modules/
 # Build outputs
 dist/
 *.tsbuildinfo
+packages/shared/__tests__/*.js
+packages/shared/__tests__/*.js.map
 
 # Environment
 .env

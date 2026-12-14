@@ -39,12 +39,53 @@ adminDeliveriesRouter.post('/:id/retry', async (req: Request, res: Response, nex
   }
 });
 
-const retryDeadSchema = z.object({
+const deadFilterSchema = z.object({
   sourceId: z.string().optional(),
   destinationId: z.string().optional(),
   from: z.coerce.date().optional(),
   to: z.coerce.date().optional(),
 });
+
+adminDeliveriesRouter.get('/dead', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const result = deadFilterSchema.safeParse(req.query);
+    if (!result.success) {
+      res.status(400).json({ error: 'Invalid query parameters' });
+      return;
+    }
+
+    const { sourceId, destinationId, from, to } = result.data;
+
+    const deadDeliveries = await prisma.delivery.findMany({
+      where: {
+        status: 'dead',
+        ...(sourceId && { event: { sourceId } }),
+        ...(destinationId && { destinationId }),
+        updatedAt: {
+          gte: from,
+          lte: to,
+        },
+      },
+      orderBy: { updatedAt: 'desc' },
+      select: {
+        id: true,
+        eventId: true,
+        destinationId: true,
+        attemptCount: true,
+        updatedAt: true,
+        destination: {
+          select: { id: true, name: true, url: true },
+        },
+      },
+    });
+
+    res.json({ data: deadDeliveries });
+  } catch (error) {
+    next(error);
+  }
+});
+
+const retryDeadSchema = deadFilterSchema;
 
 adminDeliveriesRouter.post(
   '/retry-dead',

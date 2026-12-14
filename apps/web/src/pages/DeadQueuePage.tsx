@@ -1,16 +1,9 @@
 import { useEffect, useState } from 'react';
 import { apiRequest } from '../lib/api.js';
+import type { DeadDelivery } from '../types.js';
 import { Loading } from '../components/Loading.js';
 import { ErrorMessage } from '../components/ErrorMessage.js';
 import { EmptyState } from '../components/EmptyState.js';
-
-interface DeadDelivery {
-  id: string;
-  eventId: string;
-  destinationId: string;
-  attemptCount: number;
-  updatedAt: string;
-}
 
 export function DeadQueuePage() {
   const [dead, setDead] = useState<DeadDelivery[]>([]);
@@ -27,9 +20,8 @@ export function DeadQueuePage() {
     setError('');
 
     try {
-      const response = await apiRequest<{ data: DeadDelivery[] }>('/admin/deliveries/retry-dead', {
-        method: 'POST',
-        body: {
+      const response = await apiRequest<{ data: DeadDelivery[] }>('/admin/deliveries/dead', {
+        query: {
           sourceId: filters.sourceId || undefined,
           destinationId: filters.destinationId || undefined,
         },
@@ -45,8 +37,7 @@ export function DeadQueuePage() {
 
   useEffect(() => {
     load();
-    // Chamada inicial propositalmente não depende dos filtros.
-  }, []);
+  }, [filters.sourceId, filters.destinationId]);
 
   async function reprocessAll() {
     setProcessing(true);
@@ -103,6 +94,7 @@ export function DeadQueuePage() {
               <th>Delivery ID</th>
               <th>Event ID</th>
               <th>Destination ID</th>
+              <th>Destino</th>
               <th>Tentativas</th>
               <th>Última atualização</th>
             </tr>
@@ -113,6 +105,7 @@ export function DeadQueuePage() {
                 <td>{delivery.id}</td>
                 <td>{delivery.eventId}</td>
                 <td>{delivery.destinationId}</td>
+                <td>{delivery.destination.name}</td>
                 <td>{delivery.attemptCount}</td>
                 <td>{new Date(delivery.updatedAt).toLocaleString('pt-BR')}</td>
               </tr>
