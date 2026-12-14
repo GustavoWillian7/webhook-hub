@@ -17,6 +17,7 @@
     "resolveJsonModule": true,
     "sourceMap": true,
     "noEmit": true,
+    "jsx": "react-jsx",
     "rootDir": ".",
     "types": ["vitest/globals", "node"]
   },
