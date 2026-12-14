@@ -1,0 +1,17 @@
+node_modules
+**/node_modules
+*.log
+.env
+.env.*
+.git
+.gitignore
+.github
+*.md
+docs
+scripts
+apps/api/dist
+apps/worker/dist
+apps/web/dist
+apps/simulators/destination/dist
+apps/simulators/partner/dist
+packages/shared/dist

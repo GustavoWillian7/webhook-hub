@@ -2,6 +2,14 @@ import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
+function destinationHost(): string {
+  return process.env.DESTINATION_HOST || 'localhost';
+}
+
+function destinationUrl(path: string): string {
+  return `http://${destinationHost()}:4001${path}`;
+}
+
 async function main(): Promise<void> {
   const storefront = await prisma.source.upsert({
     where: { slug: 'storefront' },
@@ -28,19 +36,19 @@ async function main(): Promise<void> {
   const destinations = [
     {
       name: 'Sistema de pedidos',
-      url: 'http://localhost:4001/webhooks/orders',
+      url: destinationUrl('/webhooks/orders'),
       filterTypes: ['order.created', 'order.updated'],
       sourceId: storefront.id,
     },
     {
       name: 'Sistema de faturamento',
-      url: 'http://localhost:4002/webhooks/billing',
+      url: destinationUrl('/webhooks/billing'),
       filterTypes: ['order.created', 'payment.paid'],
       sourceId: storefront.id,
     },
     {
       name: 'Sistema de notificações',
-      url: 'http://localhost:4003/webhooks/notifications',
+      url: destinationUrl('/webhooks/notifications'),
       filterTypes: ['payment.*'],
       sourceId: paymentGateway.id,
     },

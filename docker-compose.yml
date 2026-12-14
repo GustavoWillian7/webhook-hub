@@ -29,5 +29,96 @@ services:
       timeout: 5s
       retries: 5
 
+  api:
+    build:
+      context: .
+      target: api
+    image: webhook-hub/api:latest
+    container_name: webhook-hub-api
+    profiles:
+      - full
+    environment:
+      DATABASE_URL: postgresql://webhookhub:webhookhub@postgres:5432/webhookhub
+      REDIS_URL: redis://redis:6379
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-change-me-in-production-use-a-random-string-of-at-least-32-chars}
+      PORT: 3001
+      RUN_MODE: ${RUN_MODE:-api}
+      DESTINATION_HOST: destination-simulator
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3001/health"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  worker:
+    build:
+      context: .
+      target: worker
+    image: webhook-hub/worker:latest
+    container_name: webhook-hub-worker
+    profiles:
+      - full
+    environment:
+      DATABASE_URL: postgresql://webhookhub:webhookhub@postgres:5432/webhookhub
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    deploy:
+      replicas: 1
+
+  web:
+    build:
+      context: .
+      target: web
+    image: webhook-hub/web:latest
+    container_name: webhook-hub-web
+    profiles:
+      - full
+    ports:
+      - "8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  destination-simulator:
+    build:
+      context: .
+      target: destination-simulator
+    image: webhook-hub/destination-simulator:latest
+    container_name: webhook-hub-destination-simulator
+    profiles:
+      - full
+    environment:
+      PORT: 4001
+      FAILURE_RATE: ${DESTINATION_FAILURE_RATE:-67}
+      LATENCY_MS: ${DESTINATION_LATENCY_MS:-200}
+      STATUS_CODE: ${DESTINATION_STATUS_CODE:-500}
+    ports:
+      - "4001:4001"
+
+  partner-simulator:
+    build:
+      context: .
+      target: partner-simulator
+    image: webhook-hub/partner-simulator:latest
+    container_name: webhook-hub-partner-simulator
+    profiles:
+      - full
+    environment:
+      # Por padrão fica ocioso; a demo o executa explicitamente.
+      PORT: 3001
+    command: ["tail", "-f", "/dev/null"]
+
 volumes:
   postgres_data:
